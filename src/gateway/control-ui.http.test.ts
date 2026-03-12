@@ -7,6 +7,8 @@ import { CONTROL_UI_BOOTSTRAP_CONFIG_PATH } from "./control-ui-contract.js";
 import { handleControlUiAvatarRequest, handleControlUiHttpRequest } from "./control-ui.js";
 import { makeMockHttpResponse } from "./test-http-response.js";
 
+const itWithSymlinkSupport = process.platform === "win32" ? it.skip : it;
+
 describe("handleControlUiHttpRequest", () => {
   async function withControlUiRoot<T>(params: {
     indexHtml?: string;
@@ -157,6 +159,7 @@ describe("handleControlUiHttpRequest", () => {
           {
             root: { kind: "resolved", path: tmp },
             config: {
+              gateway: { controlUi: { gatewayUrl: "/openclaw/main" } },
               agents: { defaults: { workspace: tmp } },
               ui: { assistant: { name: "</script><script>alert(1)//", avatar: "</script>.png" } },
             },
@@ -165,6 +168,7 @@ describe("handleControlUiHttpRequest", () => {
         expect(handled).toBe(true);
         const parsed = parseBootstrapPayload(end);
         expect(parsed.basePath).toBe("");
+        expect(parsed.gatewayUrl).toBe("/openclaw/main");
         expect(parsed.assistantName).toBe("</script><script>alert(1)//");
         expect(parsed.assistantAvatar).toBe("/avatar/main");
         expect(parsed.assistantAgentId).toBe("main");
@@ -183,6 +187,7 @@ describe("handleControlUiHttpRequest", () => {
             basePath: "/openclaw",
             root: { kind: "resolved", path: tmp },
             config: {
+              gateway: { controlUi: { gatewayUrl: "/openclaw/main" } },
               agents: { defaults: { workspace: tmp } },
               ui: { assistant: { name: "Ops", avatar: "ops.png" } },
             },
@@ -191,6 +196,7 @@ describe("handleControlUiHttpRequest", () => {
         expect(handled).toBe(true);
         const parsed = parseBootstrapPayload(end);
         expect(parsed.basePath).toBe("/openclaw");
+        expect(parsed.gatewayUrl).toBe("/openclaw/main");
         expect(parsed.assistantName).toBe("Ops");
         expect(parsed.assistantAvatar).toBe("/openclaw/avatar/main");
         expect(parsed.assistantAgentId).toBe("main");
@@ -218,7 +224,7 @@ describe("handleControlUiHttpRequest", () => {
     }
   });
 
-  it("rejects avatar symlink paths from resolver", async () => {
+  itWithSymlinkSupport("rejects avatar symlink paths from resolver", async () => {
     const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-avatar-http-link-"));
     const outside = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-avatar-http-outside-"));
     try {
@@ -240,7 +246,7 @@ describe("handleControlUiHttpRequest", () => {
     }
   });
 
-  it("rejects symlinked assets that resolve outside control-ui root", async () => {
+  itWithSymlinkSupport("rejects symlinked assets that resolve outside control-ui root", async () => {
     await withControlUiRoot({
       fn: async (tmp) => {
         const assetsDir = path.join(tmp, "assets");
@@ -267,7 +273,7 @@ describe("handleControlUiHttpRequest", () => {
     });
   });
 
-  it("allows symlinked assets that resolve inside control-ui root", async () => {
+  itWithSymlinkSupport("allows symlinked assets that resolve inside control-ui root", async () => {
     await withControlUiRoot({
       fn: async (tmp) => {
         const { assetsDir, filePath } = await writeAssetFile(tmp, "actual.txt", "inside-ok\n");
@@ -304,7 +310,7 @@ describe("handleControlUiHttpRequest", () => {
     });
   });
 
-  it("rejects symlinked SPA fallback index.html outside control-ui root", async () => {
+  itWithSymlinkSupport("rejects symlinked SPA fallback index.html outside control-ui root", async () => {
     await withControlUiRoot({
       fn: async (tmp) => {
         const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), "openclaw-ui-index-outside-"));

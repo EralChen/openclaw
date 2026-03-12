@@ -4,14 +4,35 @@ import {
 } from "../../../../src/gateway/control-ui-contract.js";
 import { normalizeAssistantIdentity } from "../assistant-identity.ts";
 import { normalizeBasePath } from "../navigation.ts";
+import type { UiSettings } from "../storage.ts";
 
 export type ControlUiBootstrapState = {
   basePath: string;
+  settings: UiSettings;
   assistantName: string;
   assistantAvatar: string | null;
   assistantAgentId: string | null;
   serverVersion: string | null;
 };
+
+function resolveBootstrapGatewayUrl(rawUrl: string | undefined, basePath: string): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed || typeof window === "undefined") {
+    return null;
+  }
+  if (/^wss?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+
+  const normalizedBasePath = normalizeBasePath(basePath ?? "");
+  const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  const proto = window.location.protocol === "https:" ? "wss" : "ws";
+  const finalPath =
+    normalizedBasePath && normalizedPath === normalizedBasePath
+      ? normalizedPath
+      : normalizeBasePath(normalizedPath);
+  return `${proto}://${window.location.host}${finalPath}`;
+}
 
 export async function loadControlUiBootstrapConfig(state: ControlUiBootstrapState) {
   if (typeof window === "undefined") {
@@ -45,6 +66,13 @@ export async function loadControlUiBootstrapConfig(state: ControlUiBootstrapStat
     state.assistantAvatar = normalized.avatar;
     state.assistantAgentId = normalized.agentId ?? null;
     state.serverVersion = parsed.serverVersion ?? null;
+    const gatewayUrl = resolveBootstrapGatewayUrl(parsed.gatewayUrl, parsed.basePath);
+    if (gatewayUrl) {
+      state.settings = {
+        ...state.settings,
+        gatewayUrl,
+      };
+    }
   } catch {
     // Ignore bootstrap failures; UI will update identity after connecting.
   }

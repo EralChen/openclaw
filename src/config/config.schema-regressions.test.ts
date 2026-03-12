@@ -75,6 +75,18 @@ describe("config schema regressions", () => {
     expect(res.ok).toBe(true);
   });
 
+  it("accepts gateway.controlUi.gatewayUrl", () => {
+    const res = validateConfigObject({
+      gateway: {
+        controlUi: {
+          gatewayUrl: "/openclaw/current-instance",
+        },
+      },
+    });
+
+    expect(res.ok).toBe(true);
+  });
+
   it("rejects unsafe iMessage remoteHost", () => {
     const res = validateConfigObject({
       channels: {

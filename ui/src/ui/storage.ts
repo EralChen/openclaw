@@ -22,6 +22,51 @@ export type UiSettings = {
   locale?: string;
 };
 
+function normalizeUrlPathname(pathname: string): string {
+  if (!pathname || pathname === "/") {
+    return "";
+  }
+  return pathname.replace(/\/+$/, "") || pathname;
+}
+
+function resolveGatewayUrlForCurrentPage(
+  persistedGatewayUrl: string | undefined,
+  defaultGatewayUrl: string,
+): string {
+  const trimmed = persistedGatewayUrl?.trim();
+  if (!trimmed) {
+    return defaultGatewayUrl;
+  }
+
+  const configuredBasePath =
+    typeof window !== "undefined" &&
+    typeof window.__OPENCLAW_CONTROL_UI_BASE_PATH__ === "string" &&
+    window.__OPENCLAW_CONTROL_UI_BASE_PATH__.trim();
+  if (!configuredBasePath) {
+    return trimmed;
+  }
+
+  try {
+    const pageBase = `${location.protocol}//${location.host}${location.pathname || "/"}`;
+    const persisted = new URL(trimmed, pageBase);
+    const current = new URL(defaultGatewayUrl, pageBase);
+    const persistedPath = normalizeUrlPathname(persisted.pathname);
+    const currentPath = normalizeUrlPathname(current.pathname);
+
+    if (
+      persisted.protocol === current.protocol &&
+      persisted.host === current.host &&
+      persistedPath !== currentPath
+    ) {
+      return defaultGatewayUrl;
+    }
+  } catch {
+    return trimmed;
+  }
+
+  return trimmed;
+}
+
 function getSessionStorage(): Storage | null {
   if (typeof window !== "undefined" && window.sessionStorage) {
     return window.sessionStorage;
@@ -100,10 +145,26 @@ export function loadSettings(): UiSettings {
       : inferBasePathFromPathname(location.pathname);
     return `${proto}://${location.host}${basePath}`;
   })();
+  const rawPersistedGatewayUrl = (() => {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) {
+        return undefined;
+      }
+      const parsed = JSON.parse(raw) as Partial<UiSettings>;
+      return typeof parsed.gatewayUrl === "string" ? parsed.gatewayUrl : undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+  const effectiveGatewayUrl = resolveGatewayUrlForCurrentPage(
+    rawPersistedGatewayUrl,
+    defaultUrl,
+  );
 
   const defaults: UiSettings = {
-    gatewayUrl: defaultUrl,
-    token: loadSessionToken(defaultUrl),
+    gatewayUrl: effectiveGatewayUrl,
+    token: loadSessionToken(effectiveGatewayUrl),
     sessionKey: "main",
     lastActiveSessionKey: "main",
     theme: "system",
@@ -121,15 +182,16 @@ export function loadSettings(): UiSettings {
     }
     const parsed = JSON.parse(raw) as Partial<UiSettings>;
     const settings = {
-      gatewayUrl:
-        typeof parsed.gatewayUrl === "string" && parsed.gatewayUrl.trim()
-          ? parsed.gatewayUrl.trim()
-          : defaults.gatewayUrl,
+      gatewayUrl: resolveGatewayUrlForCurrentPage(
+        typeof parsed.gatewayUrl === "string" ? parsed.gatewayUrl : undefined,
+        defaults.gatewayUrl,
+      ),
       // Gateway auth is intentionally in-memory only; scrub any legacy persisted token on load.
       token: loadSessionToken(
-        typeof parsed.gatewayUrl === "string" && parsed.gatewayUrl.trim()
-          ? parsed.gatewayUrl.trim()
-          : defaults.gatewayUrl,
+        resolveGatewayUrlForCurrentPage(
+          typeof parsed.gatewayUrl === "string" ? parsed.gatewayUrl : undefined,
+          defaults.gatewayUrl,
+        ),
       ),
       sessionKey:
         typeof parsed.sessionKey === "string" && parsed.sessionKey.trim()

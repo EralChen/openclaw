@@ -102,6 +102,46 @@ describe("loadSettings default gateway URL derivation", () => {
     expect(loadSettings().gatewayUrl).toBe(expectedGatewayUrl("/apps/openclaw"));
   });
 
+  it("prefers the current same-origin base path over a stale persisted gatewayUrl", async () => {
+    setTestLocation({
+      protocol: "http:",
+      host: "192.168.111.24:8082",
+      pathname: "/openclaw/ab90ae35-ab39-4883-bf9c-abce6ff14ab6/overview",
+    });
+    setControlUiBasePath("/openclaw/ab90ae35-ab39-4883-bf9c-abce6ff14ab6");
+    localStorage.setItem(
+      "openclaw.control.settings.v1",
+      JSON.stringify({
+        gatewayUrl: "ws://192.168.111.24:8082/openclaw/95a42886-0f19-44cc-9964-917e627916a8",
+        sessionKey: "main",
+      }),
+    );
+
+    const { loadSettings } = await import("./storage.ts");
+    expect(loadSettings().gatewayUrl).toBe(
+      "ws://192.168.111.24:8082/openclaw/ab90ae35-ab39-4883-bf9c-abce6ff14ab6",
+    );
+  });
+
+  it("keeps a cross-origin persisted gatewayUrl when explicitly configured by the user", async () => {
+    setTestLocation({
+      protocol: "https:",
+      host: "control.example.com",
+      pathname: "/openclaw/current/overview",
+    });
+    setControlUiBasePath("/openclaw/current");
+    localStorage.setItem(
+      "openclaw.control.settings.v1",
+      JSON.stringify({
+        gatewayUrl: "wss://gateway.example.com/openclaw",
+        sessionKey: "main",
+      }),
+    );
+
+    const { loadSettings } = await import("./storage.ts");
+    expect(loadSettings().gatewayUrl).toBe("wss://gateway.example.com/openclaw");
+  });
+
   it("ignores and scrubs legacy persisted tokens", async () => {
     setTestLocation({
       protocol: "https:",

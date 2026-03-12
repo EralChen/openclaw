@@ -10,6 +10,7 @@ describe("loadControlUiBootstrapConfig", () => {
       ok: true,
       json: async () => ({
         basePath: "/openclaw",
+        gatewayUrl: "/openclaw",
         assistantName: "Ops",
         assistantAvatar: "O",
         assistantAgentId: "main",
@@ -20,6 +21,7 @@ describe("loadControlUiBootstrapConfig", () => {
 
     const state = {
       basePath: "/openclaw",
+      settings: { gatewayUrl: "ws://stale.example/openclaw" },
       assistantName: "Assistant",
       assistantAvatar: null,
       assistantAgentId: null,
@@ -36,6 +38,7 @@ describe("loadControlUiBootstrapConfig", () => {
     expect(state.assistantAvatar).toBe("O");
     expect(state.assistantAgentId).toBe("main");
     expect(state.serverVersion).toBe("2026.3.7");
+    expect(state.settings.gatewayUrl).toBe("ws://localhost/openclaw");
 
     vi.unstubAllGlobals();
   });
@@ -46,6 +49,7 @@ describe("loadControlUiBootstrapConfig", () => {
 
     const state = {
       basePath: "",
+      settings: { gatewayUrl: "ws://existing" },
       assistantName: "Assistant",
       assistantAvatar: null,
       assistantAgentId: null,
@@ -59,6 +63,7 @@ describe("loadControlUiBootstrapConfig", () => {
       expect.objectContaining({ method: "GET" }),
     );
     expect(state.assistantName).toBe("Assistant");
+    expect(state.settings.gatewayUrl).toBe("ws://existing");
 
     vi.unstubAllGlobals();
   });
@@ -69,6 +74,7 @@ describe("loadControlUiBootstrapConfig", () => {
 
     const state = {
       basePath: "/openclaw/",
+      settings: { gatewayUrl: "ws://existing" },
       assistantName: "Assistant",
       assistantAvatar: null,
       assistantAgentId: null,

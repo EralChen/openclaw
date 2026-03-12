@@ -354,6 +354,7 @@ export function handleControlUiHttpRequest(
     }
     sendJson(res, 200, {
       basePath,
+      gatewayUrl: config?.gateway?.controlUi?.gatewayUrl,
       assistantName: identity.name,
       assistantAvatar: avatarValue ?? identity.avatar,
       assistantAgentId: identity.agentId,
